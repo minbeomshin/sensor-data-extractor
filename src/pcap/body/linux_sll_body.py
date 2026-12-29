@@ -20,16 +20,13 @@ class UdpLinuxSllBody(PcapBody):
 class TcpLinuxSllBody(PcapBody):
     SLL_HEADER_LEN = 16
     IPV4_HEADER_LEN = 20
-    TCP_HEADER_FIXED_LEN = 20
 
     def parser_pcap(self, data: bytes | memoryview) -> None:
         self.original = data
 
         sll_end = self.SLL_HEADER_LEN
         ipv4_end = sll_end + self.IPV4_HEADER_LEN
-        tcp_end = ipv4_end + self.TCP_HEADER_FIXED_LEN
 
         self.source_port = int.from_bytes(data[ipv4_end : ipv4_end + 2], "big")
         self.dest_port = int.from_bytes(data[ipv4_end + 2 : ipv4_end + 4], "big")
-        self.seqNum = int.from_bytes(data[ipv4_end + 4 : ipv4_end + 8], "big")
-        self.dataLoad = data[tcp_end:]
+        self._parse_tcp(data, sll_end, ipv4_end)

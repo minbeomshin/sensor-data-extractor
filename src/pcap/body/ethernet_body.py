@@ -23,16 +23,13 @@ class UdpEthernetBody(PcapBody):
 class TcpEthernetBody(PcapBody):
     ETHERNET_HEADER_LEN = 14
     IPV4_HEADER_LEN = 20
-    TCP_HEADER_FIXED_LEN = 20  # 기본 길이 (option 제외)
 
     def parser_pcap(self, data: bytes | memoryview) -> None:
         self.original = data
 
         eth_end = self.ETHERNET_HEADER_LEN
         ipv4_end = eth_end + self.IPV4_HEADER_LEN
-        tcp_end = ipv4_end + self.TCP_HEADER_FIXED_LEN
 
         self.source_port = int.from_bytes(data[ipv4_end : ipv4_end + 2], "big")
         self.dest_port = int.from_bytes(data[ipv4_end + 2 : ipv4_end + 4], "big")
-        self.seqNum = int.from_bytes(data[ipv4_end + 4 : ipv4_end + 8], "big")
-        self.dataLoad = data[tcp_end:]
+        self._parse_tcp(data, eth_end, ipv4_end)
