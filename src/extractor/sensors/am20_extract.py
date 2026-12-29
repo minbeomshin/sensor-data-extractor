@@ -13,6 +13,7 @@ from python_library.storage.s3.s3_storage_info_factory import S3StorageInfoFacto
 from extractor.extract_context import ExtractContext
 from extractor.extract import IExtract
 from pcap.message_buffer import PcapMessageBuffer
+from pcap.tcp_overlap_tracker import TcpOverlapTracker
 
 # GStreamer는 Linux/CUDA(deepstream) 환경에서만 동작
 if platform.system() != "Windows":
@@ -118,14 +119,14 @@ class Am20Extract(IExtract):
             cpp_library.setGstStatePlay()
             AppLogger.instance().info("[DEBUG] gst pipeline PLAYING, entering push loop")
 
-            # picked buffer를 순회하며 sequence number 검증 + GStreamer로 payload 푸시
+            # picked buffer를 순회하며 TCP 재전송 중복을 뺀 payload를 GStreamer로 푸시
+            overlap_tracker = TcpOverlapTracker()
             while True:
                 current = picked.get_current_element()
                 if current is None:
                     break
 
                 loop_cnt += 1
-                # NOTE: 테스트 데이터에서 seq_num 이 항상 0 이라 mismatch skip 비활성화
 
                 if base_timestamp == 0:
                     base_timestamp = current.get_pcap_packet_header().get_timestamp()
@@ -138,16 +139,20 @@ class Am20Extract(IExtract):
 
                 decimal_bytes = str(nanosec)
 
+                packet_payload = current.get_payload()
+                start_idx = overlap_tracker.advance(
+                    current.get_pcap_body().get_seq_num(), len(packet_payload)
+                )
+                end_idx = len(packet_payload)
+                if picked.get_current_cursor() == picked.get_start_cursor():
+                    # 첫 packet: 마지막 PAT 위치 이후만 사용
+                    start_idx = last_pat_bytes_idx
                 if picked.get_current_cursor() == picked.get_end_cursor():
                     # 마지막 packet: 다음 IDR 위치까지만 자른다
-                    payload = current.get_payload()[:next_idr_bytes_idx].tobytes()
-                    cpp_library.appendBuffer(payload, decimal_bytes, len(payload))
-                elif picked.get_current_cursor() == picked.get_start_cursor():
-                    # 첫 packet: 마지막 PAT 위치 이후만 사용
-                    payload = current.get_payload()[last_pat_bytes_idx:].tobytes()
-                    cpp_library.appendBuffer(payload, decimal_bytes, len(payload))
-                else:
-                    payload = current.get_payload().tobytes()
+                    end_idx = next_idr_bytes_idx
+
+                payload = bytes(packet_payload[start_idx:end_idx])
+                if payload:
                     cpp_library.appendBuffer(payload, decimal_bytes, len(payload))
 
                 if picked.get_current_cursor() == picked.get_end_cursor():
@@ -155,6 +160,12 @@ class Am20Extract(IExtract):
 
                 if picked.next_element() is None:
                     break
+
+            if overlap_tracker.lost_bytes > 0:
+                # 손실 뒤 정상 패킷까지 버리면 피해만 커지므로 그대로 push하고 기록만 남긴다
+                AppLogger.instance().warning(
+                    f"TCP sequence gap : {overlap_tracker.lost_bytes} bytes lost : {src_path}"
+                )
 
             os.makedirs(tmp_save_path, exist_ok=True)
             os.makedirs(tmp_result_path, exist_ok=True)
