@@ -43,7 +43,6 @@ class Am20Extract(IExtract):
         original_filename = Am20Extract._original_filename(ctx)
         vehicle_id = Am20Extract._vehicle_id(ctx)
         converter = Am20Extract._create_converter()
-        gstreamer_state = ctx.gstreamer_state
 
         base_timestamp = 0
         loop_cnt = 0
@@ -133,9 +132,7 @@ class Am20Extract(IExtract):
 
                 timestamp = current.get_pcap_packet_header().get_timestamp()
                 # gstreamer pipeline에 PTS로 넘기기 위한 시간 계산
-                nanosec = (
-                    Decimal(timestamp - base_timestamp) * Decimal(1_000_000_000)
-                ) + Decimal(gstreamer_state.last_nano_sec)
+                nanosec = Decimal(timestamp - base_timestamp) * Decimal(1_000_000_000)
 
                 decimal_bytes = str(nanosec)
 
@@ -154,9 +151,6 @@ class Am20Extract(IExtract):
                 payload = bytes(packet_payload[start_idx:end_idx])
                 if payload:
                     converter.appendBuffer(payload, decimal_bytes, len(payload))
-
-                if picked.get_current_cursor() == picked.get_end_cursor():
-                    gstreamer_state.last_nano_sec = gstreamer_state.last_nano_sec + nanosec + 61988
 
                 if picked.next_element() is None:
                     break

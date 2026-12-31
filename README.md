@@ -93,7 +93,7 @@ sensor-data-extractor/
 │   ├── extractor/
 │   │   ├── extract.py              # IExtract 인터페이스
 │   │   ├── extract_context.py      # ExtractContext (단일 잡 컨텍스트 dataclass)
-│   │   ├── gstreamer/              # GStreamer pipeline 래퍼 (AM20 카메라용) + state
+│   │   ├── gstreamer/              # GStreamer pipeline 래퍼 (AM20 카메라용)
 │   │   └── sensors/                # AT128 / RSBP / AM20 / GNSS / IMU 추출기 (staticmethod 기반)
 │   ├── messaging/                  # RedisPublisher / RedisSubscriber / SlackMessageSender (thread 기반)
 │   ├── task/                       # TaskRegistry / TaskRunner / TaskTree / VehicleJobGroup / JobBatch (Composite 패턴) + RedisJobListStore

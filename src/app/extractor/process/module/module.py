@@ -16,7 +16,6 @@ from define.process_name import EXTRACTOR_MANAGER
 from drivers.vehicles import Vehicles
 from extractor.extract_context import ExtractContext
 from extractor.extract_registry import ExtractRegistry
-from extractor.gstreamer.state import GstreamerState
 from protocol.job_request import JobRequest
 from protocol.protocol_meta import E_PROTOCOL_ID, ProtocolMeta
 
@@ -41,7 +40,6 @@ class ExtractorModule(AppProcess):
         self._disk_select_index = 0
         self._source_storage: IStorage | None = None
         self._destination_storage: IStorage | None = None
-        self._gstreamer_state = GstreamerState()
         self._vehicles: Vehicles | None = None
 
     def _init_config(self) -> None:
@@ -106,7 +104,6 @@ class ExtractorModule(AppProcess):
                 tmp_pcap_saved_path=tmp_pcap_path,
                 tmp_result_saved_path=tmp_result_path,
                 protocol=packet,
-                gstreamer_state=self._gstreamer_state,
                 vehicles=self._vehicles,
             )
 
