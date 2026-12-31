@@ -1,5 +1,5 @@
 from types import SimpleNamespace
-from unittest.mock import MagicMock
+from unittest.mock import MagicMock, patch
 
 import pytest
 from python_library.logger.app_logger import AppLogger
@@ -65,21 +65,21 @@ class FakeConverter:
 def run_extract(tmp_path, before: list[bytes], origin: list[bytes], after: list[bytes]) -> list[bytes]:
     root = "/bucket/VEHICLE-001/camera/AM20/20260529/08/56/AM20_202605290856"
     converter = FakeConverter()
-    Am20Extract.extract(
-        ExtractContext(
-            name="t",
-            source_storage=None,
-            destination_storage=FakeStorage(
-                {f"{root}{s}.pcap": pcap(int(s), f) for s, f in (("03", before), ("04", origin), ("05", after))}
-            ),
-            tmp_pcap_saved_path=f"{tmp_path}/pcap/",
-            tmp_result_saved_path=f"{tmp_path}/result/",
-            protocol=SimpleNamespace(srcPath=f"{root}04.pcap", dstPath="/dst", vehicleId="V"),
-            gstreamer_state=SimpleNamespace(last_nano_sec=0),
-            vehicles=None,
-            cpp_library=converter,
+    with patch.object(Am20Extract, "_create_converter", return_value=converter):
+        Am20Extract.extract(
+            ExtractContext(
+                name="t",
+                source_storage=None,
+                destination_storage=FakeStorage(
+                    {f"{root}{s}.pcap": pcap(int(s), f) for s, f in (("03", before), ("04", origin), ("05", after))}
+                ),
+                tmp_pcap_saved_path=f"{tmp_path}/pcap/",
+                tmp_result_saved_path=f"{tmp_path}/result/",
+                protocol=SimpleNamespace(srcPath=f"{root}04.pcap", dstPath="/dst", vehicleId="V"),
+                gstreamer_state=SimpleNamespace(last_nano_sec=0),
+                vehicles=None,
+            )
         )
-    )
     return converter.pushed
 
 

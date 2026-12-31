@@ -4,7 +4,7 @@ import platform
 import tarfile
 import time
 from decimal import Decimal
-from typing import Tuple
+from typing import Any, Tuple
 
 from python_library.logger.app_logger import AppLogger
 from python_library.storage.s3.s3_storage_factory import S3StorageFactory
@@ -42,12 +42,12 @@ class Am20Extract(IExtract):
         src_path = ctx.protocol.srcPath
         original_filename = Am20Extract._original_filename(ctx)
         vehicle_id = Am20Extract._vehicle_id(ctx)
-        cpp_library = ctx.cpp_library
+        converter = Am20Extract._create_converter()
         gstreamer_state = ctx.gstreamer_state
 
         base_timestamp = 0
         loop_cnt = 0
-        cpp_library.registerPythonCallback(Am20Extract._custom_callback)
+        converter.registerPythonCallback(Am20Extract._custom_callback)
 
         try:
             tmp_save_path = f"{ctx.tmp_pcap_saved_path}{vehicle_id}/"
@@ -70,7 +70,7 @@ class Am20Extract(IExtract):
             message_buffer.seek(0)
             AppLogger.instance().info("[DEBUG] sort + seek done")
 
-            cpp_library.setProperty(
+            converter.setProperty(
                 tmp_result_path,
                 original_filename,
                 dst_path,
@@ -115,8 +115,8 @@ class Am20Extract(IExtract):
                 f"cursor={picked.get_current_cursor()} end={picked.get_end_cursor()}"
             )
 
-            cpp_library.start()
-            cpp_library.setGstStatePlay()
+            converter.start()
+            converter.setGstStatePlay()
             AppLogger.instance().info("[DEBUG] gst pipeline PLAYING, entering push loop")
 
             # picked buffer를 순회하며 TCP 재전송 중복을 뺀 payload를 GStreamer로 푸시
@@ -153,7 +153,7 @@ class Am20Extract(IExtract):
 
                 payload = bytes(packet_payload[start_idx:end_idx])
                 if payload:
-                    cpp_library.appendBuffer(payload, decimal_bytes, len(payload))
+                    converter.appendBuffer(payload, decimal_bytes, len(payload))
 
                 if picked.get_current_cursor() == picked.get_end_cursor():
                     gstreamer_state.last_nano_sec = gstreamer_state.last_nano_sec + nanosec + 61988
@@ -171,15 +171,26 @@ class Am20Extract(IExtract):
             os.makedirs(tmp_result_path, exist_ok=True)
 
             AppLogger.instance().info(f"[DEBUG] push loop done (loop_cnt={loop_cnt}), addIdle + join")
-            cpp_library.addIdle()
-            cpp_library.join()
-            AppLogger.instance().info("[DEBUG] cpp_library.join returned")
+            converter.addIdle()
+            converter.join()
+            AppLogger.instance().info("[DEBUG] converter.join returned")
 
         except Exception as e:
             AppLogger.instance().exception(e)
             raise
 
     # --- helpers ---
+
+    @staticmethod
+    def _create_converter() -> Any:
+        # native 모듈(.so)은 빌드된 환경에만 있어 사용 시점에 import 한다
+        from drivers.am20 import am20_converter_cpu  # type: ignore
+
+        converter = am20_converter_cpu.AM20Converter({})
+        converter.addElement()
+        converter.linkElements()
+        converter.addProbe()
+        return converter
 
     @staticmethod
     def _read_file(storage, src_path: str, filter_obj=None) -> PcapMessageBuffer:
