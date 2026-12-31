@@ -14,5 +14,4 @@ class ExtractContext:
     tmp_pcap_saved_path: str
     tmp_result_saved_path: str
     protocol: Any
-    gstreamer_state: Any
     vehicles: Any

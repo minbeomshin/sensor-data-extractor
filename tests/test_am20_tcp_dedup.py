@@ -76,7 +76,6 @@ def run_extract(tmp_path, before: list[bytes], origin: list[bytes], after: list[
                 tmp_pcap_saved_path=f"{tmp_path}/pcap/",
                 tmp_result_saved_path=f"{tmp_path}/result/",
                 protocol=SimpleNamespace(srcPath=f"{root}04.pcap", dstPath="/dst", vehicleId="V"),
-                gstreamer_state=SimpleNamespace(last_nano_sec=0),
                 vehicles=None,
             )
         )
