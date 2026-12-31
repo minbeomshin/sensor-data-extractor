@@ -16,7 +16,6 @@ from define.process_name import EXTRACTOR_MANAGER
 from drivers.vehicles import Vehicles
 from extractor.extract_context import ExtractContext
 from extractor.extract_registry import ExtractRegistry
-from extractor.gstreamer.cpp_library import build_cpp_library_for_camera
 from extractor.gstreamer.state import GstreamerState
 from protocol.job_request import JobRequest
 from protocol.protocol_meta import E_PROTOCOL_ID, ProtocolMeta
@@ -93,9 +92,6 @@ class ExtractorModule(AppProcess):
             except Exception:
                 pass
 
-    def get_process_number(self) -> int:
-        return int(self.name.split("_")[-1])
-
     # --- handler ---
 
     def _handle_job_request(self, packet: JobRequest) -> None:
@@ -112,7 +108,6 @@ class ExtractorModule(AppProcess):
                 protocol=packet,
                 gstreamer_state=self._gstreamer_state,
                 vehicles=self._vehicles,
-                cpp_library=build_cpp_library_for_camera(self.get_process_number()),
             )
 
             ExtractRegistry.extract(packet.moduleType, ctx)

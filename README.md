@@ -93,7 +93,7 @@ sensor-data-extractor/
 │   ├── extractor/
 │   │   ├── extract.py              # IExtract 인터페이스
 │   │   ├── extract_context.py      # ExtractContext (단일 잡 컨텍스트 dataclass)
-│   │   ├── gstreamer/              # GStreamer pipeline 래퍼 (AM20 카메라용) + state + cpp_library
+│   │   ├── gstreamer/              # GStreamer pipeline 래퍼 (AM20 카메라용) + state
 │   │   └── sensors/                # AT128 / RSBP / AM20 / GNSS / IMU 추출기 (staticmethod 기반)
 │   ├── messaging/                  # RedisPublisher / RedisSubscriber / SlackMessageSender (thread 기반)
 │   ├── task/                       # TaskRegistry / TaskRunner / TaskTree / VehicleJobGroup / JobBatch (Composite 패턴) + RedisJobListStore
@@ -151,7 +151,7 @@ uv sync --dev
 
 ## Native 빌드
 
-각 sensor 의 C++ converter (pybind11) 와 GStreamer pipeline 은 사전에 빌드되어 있어야 한다. Python 측 (`extractor.gstreamer.cpp_library`, `drivers.{at128,rsbp,imu}.pcd_conv`) 가 빌드 산출물 `*.so` 를 런타임에 load.
+각 sensor 의 C++ converter (pybind11) 와 GStreamer pipeline 은 사전에 빌드되어 있어야 한다. Python 측 (`extractor.sensors.am20_extract`, `drivers.{at128,rsbp,imu}.pcd_conv`) 가 빌드 산출물 `*.so` 를 런타임에 load.
 
 | 모듈 | 소스 | 빌드 산출물 (예상 경로) | 의존 |
 |------|------|-----------------------|------|

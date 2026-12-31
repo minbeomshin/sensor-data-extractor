@@ -33,6 +33,7 @@ private:
     static guint frameNumber;
 
     std::vector<GstBuffer*> buffers;
+    GSource* idleSource = nullptr;
 
     std::mutex myMutex;
 
@@ -43,6 +44,21 @@ public:
     AM20Converter(const pybind11::dict& params)
     {
         createPipeline();
+    }
+
+    ~AM20Converter() {
+        // 실행되지 않고 남은 source 가 다음 Job 의 GMainLoop 에서 해제된 this 를 호출하지 않게 한다
+        if (idleSource != nullptr) {
+            g_source_destroy(idleSource);
+            g_source_unref(idleSource);
+        }
+        releaseBuffersFrom(0);
+
+        gst_element_set_state(pipeline, GST_STATE_NULL);
+        gst_bus_remove_signal_watch(bus);
+        gst_object_unref(bus);
+        gst_object_unref(pipeline);
+        g_main_loop_unref(loop);
     }
 
     void registerPythonCallback(py::object _pythonCallback){
@@ -165,11 +181,19 @@ public:
         gst_object_unref(sinkPad);
     }
 
-    gboolean sendPacket(gpointer user_data) {
-        for (auto buffer : buffers) {
+    // push_buffer 는 실패해도 넘긴 버퍼의 소유권을 가져가므로 그 다음 것부터 해제한다
+    void releaseBuffersFrom(size_t index) {
+        for (size_t i = index; i < buffers.size(); ++i) {
+            gst_buffer_unref(buffers[i]);
+        }
+        buffers.clear();
+    }
 
-            GstFlowReturn ret = gst_app_src_push_buffer(GST_APP_SRC(appsrc), buffer);
+    gboolean sendPacket(gpointer user_data) {
+        for (size_t i = 0; i < buffers.size(); ++i) {
+            GstFlowReturn ret = gst_app_src_push_buffer(GST_APP_SRC(appsrc), buffers[i]);
             if (ret != GST_FLOW_OK) {
+                releaseBuffersFrom(i + 1);
                 gst_app_src_end_of_stream(GST_APP_SRC(appsrc));
                 return FALSE;
             }
@@ -180,10 +204,12 @@ public:
     }
 
     void addIdle() {
-        g_idle_add([](gpointer user_data) -> gboolean {
+        idleSource = g_idle_source_new();
+        g_source_set_callback(idleSource, [](gpointer user_data) -> gboolean {
             AM20Converter* converter = static_cast<AM20Converter*>(user_data);
             return converter->sendPacket(user_data);
-        }, this);
+        }, this, nullptr);
+        g_source_attach(idleSource, nullptr);
     }
 
     void appendBuffer(char* _buffer, char* _nanosec, int buffer_size) {
