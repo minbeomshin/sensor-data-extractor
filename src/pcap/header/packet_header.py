@@ -12,11 +12,11 @@ class PcapPacketHeader:
     def get_timestamp(self) -> float:
         return self.captime + self.caputime / 1_000_000
 
-    def set_captime(self, value: int) -> None:
-        self.captime = value
+    def get_timestamp_us(self) -> int:
+        return self.captime * 1_000_000 + self.caputime
 
-    def set_caputime(self, value: int) -> None:
-        self.caputime = value
+    def set_timestamp_us(self, value: int) -> None:
+        self.captime, self.caputime = divmod(value, 1_000_000)
 
     def get_original(self) -> bytes:
         return (
