@@ -386,36 +386,15 @@ class PcapElementBuffer:
         self.update_timestamp()
 
     def update_timestamp(self) -> None:
-        from decimal import Decimal
+        headers = [element.get_pcap_packet_header() for element in self.pcapElements]
+        for i in range(len(headers) - 1):
+            end = headers[i + 1].get_timestamp_us()
+            first = i + 1
+            while first > 0 and headers[first - 1].get_timestamp_us() > end:
+                first -= 1
 
-        for i in range(0, len(self.pcapElements) - 1):
-            start = 0
-            out_of_order: list[dict] = []
-            if (
-                self.pcapElements[i].get_pcap_packet_header().get_timestamp()
-                > self.pcapElements[i + 1].get_pcap_packet_header().get_timestamp()
-            ):
-                end = self.pcapElements[i + 1].get_pcap_packet_header().get_timestamp()
-                for j in range(i, -1, -1):
-                    if self.pcapElements[j].get_pcap_packet_header().get_timestamp() > end:
-                        out_of_order.insert(
-                            0,
-                            {
-                                "idx": j,
-                                "value": self.pcapElements[j].get_pcap_packet_header().get_timestamp(),
-                            },
-                        )
-                    else:
-                        start = self.pcapElements[j].get_pcap_packet_header().get_timestamp()
-                        break
-
-                if not out_of_order:
-                    continue
-                gap = (end - start) / len(out_of_order)
-                for item in out_of_order:
-                    start = start + gap
-                    value = Decimal(str(start))
-                    captime = int(value.quantize(Decimal("1")))
-                    caputime = int((value - captime) * Decimal("1e6"))
-                    self.pcapElements[item["idx"]].get_pcap_packet_header().set_captime(captime)
-                    self.pcapElements[item["idx"]].get_pcap_packet_header().set_caputime(caputime)
+            # 앞에 정상 패킷이 없으면 보간할 시작점이 없어 모두 end 에 맞춘다
+            start = headers[first - 1].get_timestamp_us() if first > 0 else end
+            count = i + 1 - first
+            for step in range(1, count + 1):
+                headers[first + step - 1].set_timestamp_us(start + (end - start) * step // count)
